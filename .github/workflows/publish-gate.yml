@@ -1,0 +1,35 @@
+# The publish gate. It runs on every change to the two files that decide what the app downloads, and on any pull
+# request that touches them, so a manifest that disagrees with the zip cannot reach main unnoticed.
+#
+# What a green run means: the zip and MANIFEST.sha256 agree, every entry inside the zip matches the manifest, the
+# index parses and its identity count has not collapsed, and every profile id names an identity that exists.
+# What it does not mean: that a person with push access ran it. That is why the README procedure says do not push
+# past it, and why main should require this check before merging.
+name: publish-gate
+on:
+  pull_request:
+    paths:
+      - "tolbaprint-catalog.zip"
+      - "MANIFEST.sha256"
+      - "verify_publish.py"
+      - "test_verify_publish.py"
+  push:
+    branches: [main]
+    paths:
+      - "tolbaprint-catalog.zip"
+      - "MANIFEST.sha256"
+      - "verify_publish.py"
+      - "test_verify_publish.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The gate's own test
+        run: python3 test_verify_publish.py
+      - name: Verify the manifest against the zip
+        # --no-version: a check must not write VERSION.json into the tree it is checking.
+        run: python3 verify_publish.py --no-version .
